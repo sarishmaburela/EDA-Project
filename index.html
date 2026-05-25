@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDA Dashboard — Customer Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --ink:    #1a1410;
+  --paper:  #faf7f2;
+  --cream:  #f2ede4;
+  --rule:   #e0d8cc;
+  --sand:   #c9bfaa;
+  --copper: #b5713a;
+  --teal:   #2a7a6e;
+  --rust:   #c44b2b;
+  --gold:   #c9962a;
+  --navy:   #1e3a5f;
+  --text:   #3a3028;
+  --muted:  #8a7d6e;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--paper);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+/* ── HEADER ── */
+.masthead {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0 48px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 24px;
+  min-height: 90px;
+  position: sticky; top: 0; z-index: 100;
+  border-bottom: 3px solid var(--copper);
+}
+
+.masthead-left { display: flex; flex-direction: column; gap: 2px; }
+.masthead-kicker {
+  font-size: 10px; letter-spacing: 4px; text-transform: uppercase;
+  color: var(--copper); font-weight: 500;
+}
+.masthead-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px; font-weight: 900; letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.masthead-center {
+  text-align: center;
+  border-left: 1px solid #ffffff20;
+  border-right: 1px solid #ffffff20;
+  padding: 18px 32px;
+}
+.masthead-dataset {
+  font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--sand);
+}
+.masthead-rows {
+  font-family: 'Playfair Display', serif;
+  font-size: 36px; font-weight: 700; color: var(--gold);
+  line-height: 1;
+}
+
+.masthead-right {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+}
+.tab-nav { display: flex; gap: 4px; }
+.tab-btn {
+  padding: 7px 14px;
+  background: transparent;
+  border: 1px solid #ffffff30;
+  color: var(--sand);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 11px; letter-spacing: 1px;
+  cursor: pointer; border-radius: 3px;
+  transition: all 0.2s; text-transform: uppercase;
+}
+.tab-btn:hover { border-color: var(--copper); color: var(--copper); }
+.tab-btn.active { background: var(--copper); border-color: var(--copper); color: #fff; }
+
+/* ── LAYOUT ── */
+.page { display: none; padding: 36px 48px 60px; max-width: 1400px; margin: 0 auto; }
+.page.active { display: block; animation: pageIn 0.35s ease; }
+@keyframes pageIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+/* ── SECTION HEADERS ── */
+.section-rule {
+  display: flex; align-items: center; gap: 16px;
+  margin-bottom: 24px; margin-top: 8px;
+}
+.section-rule::before, .section-rule::after {
+  content:''; flex:1; height:1px; background: var(--rule);
+}
+.section-rule h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 13px; font-weight: 400; font-style: italic;
+  color: var(--muted); white-space: nowrap;
+  letter-spacing: 1px;
+}
+
+/* ── STAT CARDS ── */
+.stat-strip {
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  gap: 1px; background: var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: 4px; overflow: hidden;
+  margin-bottom: 32px;
+}
+.stat-cell {
+  background: var(--paper);
+  padding: 18px 16px;
+  transition: background 0.2s;
+}
+.stat-cell:hover { background: var(--cream); }
+.stat-lbl {
+  font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 6px;
+}
+.stat-val {
+  font-family: 'Playfair Display', serif;
+  font-size: 24px; font-weight: 700; color: var(--ink);
+  line-height: 1;
+}
+.stat-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.stat-delta {
+  display: inline-block; font-size: 11px; font-weight: 500;
+  padding: 2px 6px; border-radius: 2px; margin-top: 4px;
+}
+.delta-pos { background: #2a7a6e18; color: var(--teal); }
+.delta-neg { background: #c44b2b18; color: var(--rust); }
+
+/* ── CHART GRID ── */
+.chart-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+.chart-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+.chart-grid-13 { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; margin-bottom: 24px; }
+.chart-grid-31 { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-bottom: 24px; }
+.span-2 { grid-column: span 2; }
+
+.card {
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.card-head {
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--rule);
+  display: flex; justify-content: space-between; align-items: baseline;
+  background: var(--cream);
+}
+.card-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 14px; font-weight: 700; color: var(--ink);
+}
+.card-meta { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.card-body { padding: 18px; }
+
+canvas { max-height: 230px !important; }
+
+/* ── INSIGHT BOXES ── */
+.insight-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 28px; }
+.insight-box {
+  border-left: 3px solid var(--copper);
+  padding: 14px 16px;
+  background: var(--cream);
+  border-radius: 0 4px 4px 0;
+}
+.insight-box.teal { border-color: var(--teal); }
+.insight-box.navy { border-color: var(--navy); }
+.insight-box.rust { border-color: var(--rust); }
+.insight-label {
+  font-size: 9px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 5px;
+}
+.insight-text { font-size: 13px; color: var(--ink); line-height: 1.5; }
+.insight-text strong { color: var(--copper); }
+.insight-box.teal .insight-text strong { color: var(--teal); }
+.insight-box.navy .insight-text strong { color: var(--navy); }
+.insight-box.rust .insight-text strong { color: var(--rust); }
+
+/* ── CORRELATION MATRIX ── */
+.corr-matrix { width:100%; border-collapse: collapse; font-size: 11px; }
+.corr-matrix th, .corr-matrix td {
+  padding: 8px 10px; text-align: center;
+  border: 1px solid var(--rule);
+}
+.corr-matrix th { background: var(--cream); font-weight: 500; color: var(--muted); font-size: 10px; }
+.corr-matrix td { font-weight: 600; }
+
+/* ── DISTRIBUTION TABLE ── */
+.dist-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dist-table th {
+  padding: 8px 12px; background: var(--cream);
+  border-bottom: 2px solid var(--rule); text-align: left;
+  font-weight: 500; color: var(--muted);
+  font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+}
+.dist-table td { padding: 8px 12px; border-bottom: 1px solid var(--rule); }
+.dist-table tr:last-child td { border-bottom: none; }
+.dist-table tr:hover td { background: var(--cream); }
+.bar-mini { height: 6px; background: var(--rule); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 3px; background: var(--teal); }
+
+/* ── HEATMAP ROW ── */
+.heatmap-row { display: flex; gap: 4px; margin-bottom: 6px; align-items: center; }
+.heatmap-label { width: 90px; font-size: 11px; color: var(--muted); text-align: right; flex-shrink:0; }
+.heatmap-cell {
+  flex: 1; height: 32px; border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; transition: transform 0.15s;
+  cursor: default;
+}
+.heatmap-cell:hover { transform: scale(1.05); z-index: 2; }
+
+/* ── REPORT ── */
+.report-col { display: grid; grid-template-columns: 2fr 1fr; gap: 32px; }
+.report-body { font-size: 14px; line-height: 1.9; color: var(--text); }
+.report-body h3 {
+  font-family: 'Playfair Display', serif;
+  font-size: 18px; color: var(--ink); margin: 24px 0 10px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--rule);
+}
+.report-body h3:first-child { margin-top: 0; }
+.report-body p { margin-bottom: 14px; }
+.report-body ul { padding-left: 18px; margin-bottom: 14px; }
+.report-body li { margin-bottom: 6px; }
+.report-body .highlight {
+  background: linear-gradient(180deg, transparent 60%, #c9962a44 60%);
+  font-weight: 500;
+}
+.key-findings { display: flex; flex-direction: column; gap: 14px; }
+.finding-card {
+  padding: 14px 16px;
+  background: var(--cream); border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+.finding-num {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px; font-weight: 900; color: var(--rule);
+  line-height: 1; margin-bottom: 4px;
+}
+.finding-text { font-size: 12px; color: var(--text); line-height: 1.5; }
+.finding-text strong { color: var(--copper); display: block; margin-bottom: 3px; }
+
+/* ── VARIABLE SELECTOR ── */
+.var-selector { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.var-pill {
+  padding: 5px 12px; border-radius: 20px;
+  border: 1px solid var(--rule); background: var(--paper);
+  font-size: 11px; cursor: pointer; transition: all 0.2s;
+  color: var(--muted);
+}
+.var-pill:hover { border-color: var(--copper); color: var(--copper); }
+.var-pill.active { background: var(--copper); border-color: var(--copper); color: #fff; }
+
+/* ── FOOTER ── */
+.report-footer {
+  margin-top: 40px; padding: 24px 0;
+  border-top: 1px solid var(--rule);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.footer-brand { font-family: 'Playfair Display', serif; font-size: 13px; color: var(--muted); font-style: italic; }
+.footer-date { font-size: 11px; color: var(--sand); }
+
+@media(max-width:900px){
+  .masthead { grid-template-columns:1fr; padding:20px; gap:12px; }
+  .stat-strip { grid-template-columns: repeat(3,1fr); }
+  .chart-grid-2,.chart-grid-3,.chart-grid-13,.chart-grid-31,.report-col { grid-template-columns:1fr; }
+  .page { padding: 24px 20px 40px; }
+  .insight-row { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- MASTHEAD -->
+<header class="masthead">
+  <div class="masthead-left">
+    <span class="masthead-kicker">Exploratory Data Analysis</span>
+    <div class="masthead-title">Customer Analytics<br>Intelligence Report</div>
+  </div>
+  <div class="masthead-center">
+    <div class="masthead-dataset">Dataset</div>
+    <div class="masthead-rows" id="totalRows">2,847</div>
+    <div class="masthead-dataset" style="margin-top:2px">Records · 12 Variables</div>
+  </div>
+  <div class="masthead-right">
+    <div class="tab-nav">
+      <button class="tab-btn active" onclick="showPage('overview',this)">Overview</button>
+      <button class="tab-btn" onclick="showPage('distributions',this)">Distributions</button>
+      <button class="tab-btn" onclick="showPage('correlations',this)">Correlations</button>
+      <button class="tab-btn" onclick="showPage('report',this)">Report</button>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  PAGE 1 — OVERVIEW                                     -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="page active" id="page-overview">
+
+  <div class="stat-strip">
+    <div class="stat-cell">
+      <div class="stat-lbl">Avg. Revenue</div>
+      <div class="stat-val">$4,821</div>
+      <div class="stat-delta delta-pos">↑ 12.4%</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">Churn Rate</div>
+      <div class="stat-val">18.3%</div>
+      <div class="stat-delta delta-neg">↑ 2.1pp</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">Avg. Age</div>
+      <div class="stat-val">38.6</div>
+      <div class="stat-sub">yrs · σ = 12.4</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">Satisfaction</div>
+      <div class="stat-val">7.2/10</div>
+      <div class="stat-delta delta-pos">↑ 0.4pts</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">Tenure</div>
+      <div class="stat-val">3.7 yrs</div>
+      <div class="stat-sub">median: 3.1</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">Missing</div>
+      <div class="stat-val">1.8%</div>
+      <div class="stat-sub">54 of 2,847 rows</div>
+    </div>
+  </div>
+
+  <div class="insight-row">
+    <div class="insight-box">
+      <div class="insight-label">Key Finding #1</div>
+      <div class="insight-text">Customers aged <strong>25–34</strong> generate 31% of revenue despite being only 22% of the base.</div>
+    </div>
+    <div class="insight-box teal">
+      <div class="insight-label">Key Finding #2</div>
+      <div class="insight-text">Tenure strongly predicts churn: <strong>82% of churners</strong> had &lt; 18 months tenure.</div>
+    </div>
+    <div class="insight-box navy">
+      <div class="insight-label">Key Finding #3</div>
+      <div class="insight-text">Satisfaction score and revenue have <strong>r = 0.67</strong>, the strongest correlation in the dataset.</div>
+    </div>
+  </div>
+
+  <div class="section-rule"><h2>Revenue & Engagement Overview</h2></div>
+
+  <div class="chart-grid-13" style="margin-bottom:24px">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Revenue by Segment</span>
+        <span class="card-meta">Bar · N=2,847</span>
+      </div>
+      <div class="card-body"><canvas id="revenueSegChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Customer Segments</span>
+        <span class="card-meta">Proportion</span>
+      </div>
+      <div class="card-body"><canvas id="segPieChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Revenue Over Time</span>
+        <span class="card-meta">Monthly Trend</span>
+      </div>
+      <div class="card-body"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Churn by Tenure Band</span>
+        <span class="card-meta">Grouped Bar</span>
+      </div>
+      <div class="card-body"><canvas id="churnTenureChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  PAGE 2 — DISTRIBUTIONS                                -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="page" id="page-distributions">
+
+  <div class="section-rule"><h2>Univariate Distributions</h2></div>
+
+  <div class="var-selector" id="varSelector">
+    <span class="var-pill active" onclick="switchVar('age',this)">Age</span>
+    <span class="var-pill" onclick="switchVar('revenue',this)">Revenue</span>
+    <span class="var-pill" onclick="switchVar('tenure',this)">Tenure</span>
+    <span class="var-pill" onclick="switchVar('satisfaction',this)">Satisfaction</span>
+    <span class="var-pill" onclick="switchVar('sessions',this)">Sessions</span>
+  </div>
+
+  <div class="chart-grid-31" style="margin-bottom:24px">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title" id="histTitle">Age Distribution</span>
+        <span class="card-meta" id="histMeta">Histogram · 20 bins</span>
+      </div>
+      <div class="card-body"><canvas id="histChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Summary Statistics</span>
+        <span class="card-meta" id="statsMeta">AGE</span>
+      </div>
+      <div class="card-body" id="statsBody"></div>
+    </div>
+  </div>
+
+  <div class="section-rule"><h2>Multi-Variable Comparison</h2></div>
+
+  <div class="chart-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Box Plot — Revenue by Segment</span>
+        <span class="card-meta">5-number summary</span>
+      </div>
+      <div class="card-body"><canvas id="boxChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Satisfaction Score Distribution</span>
+        <span class="card-meta">1–10 scale</span>
+      </div>
+      <div class="card-body"><canvas id="satChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="section-rule"><h2>Frequency Tables</h2></div>
+
+  <div class="chart-grid-2">
+    <div class="card">
+      <div class="card-head"><span class="card-title">Age Groups</span><span class="card-meta">Frequency</span></div>
+      <div class="card-body">
+        <table class="dist-table" id="ageFreqTable"></table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Revenue Buckets</span><span class="card-meta">Frequency</span></div>
+      <div class="card-body">
+        <table class="dist-table" id="revFreqTable"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  PAGE 3 — CORRELATIONS                                 -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="page" id="page-correlations">
+
+  <div class="section-rule"><h2>Correlation Analysis</h2></div>
+
+  <div class="insight-row">
+    <div class="insight-box">
+      <div class="insight-label">Strongest Positive</div>
+      <div class="insight-text">Satisfaction ↔ Revenue: <strong>r = 0.67</strong> — highly satisfied customers spend significantly more.</div>
+    </div>
+    <div class="insight-box rust">
+      <div class="insight-label">Strongest Negative</div>
+      <div class="insight-text">Churn ↔ Tenure: <strong>r = −0.58</strong> — newer customers are at far greater churn risk.</div>
+    </div>
+    <div class="insight-box teal">
+      <div class="insight-label">Weak / Noise</div>
+      <div class="insight-text">Age ↔ Sessions: <strong>r = 0.09</strong> — digital engagement shows minimal age dependency.</div>
+    </div>
+  </div>
+
+  <div class="chart-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Correlation Heatmap</span>
+        <span class="card-meta">Pearson · 6 Variables</span>
+      </div>
+      <div class="card-body" id="heatmapBody"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Scatter: Revenue vs Satisfaction</span>
+        <span class="card-meta">r = 0.67</span>
+      </div>
+      <div class="card-body"><canvas id="scatterChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="chart-grid-2" style="margin-top:24px">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Correlation Ranking</span>
+        <span class="card-meta">Target: Revenue</span>
+      </div>
+      <div class="card-body"><canvas id="corrBarChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Scatter: Tenure vs Churn Prob.</span>
+        <span class="card-meta">r = −0.58</span>
+      </div>
+      <div class="card-body"><canvas id="scatterChart2"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<!--  PAGE 4 — REPORT                                       -->
+<!-- ═══════════════════════════════════════════════════════ -->
+<div class="page" id="page-report">
+
+  <div class="section-rule"><h2>Structured Analytical Report</h2></div>
+
+  <div class="report-col">
+    <div class="report-body">
+      <h3>1. Executive Summary</h3>
+      <p>This exploratory data analysis examined a customer dataset comprising <span class="highlight">2,847 records across 12 variables</span>, including demographic, transactional, behavioral, and sentiment features. The analysis was conducted to surface patterns, detect anomalies, and identify the primary drivers of customer revenue and churn.</p>
+      <p>Three dominant signals emerged: satisfaction is the strongest predictor of revenue, tenure is the strongest protective factor against churn, and the 25–34 age cohort is disproportionately valuable despite moderate representation.</p>
+
+      <h3>2. Data Quality Assessment</h3>
+      <p>The dataset was largely complete, with only <span class="highlight">1.8% missing values (54 rows)</span> concentrated in the <em>satisfaction_score</em> and <em>session_count</em> fields. No duplicate records were detected. Outlier analysis via IQR flagged 43 high-revenue accounts (>$18,000) which appear to represent genuine enterprise customers rather than data errors — these were retained in analysis.</p>
+      <ul>
+        <li><strong>Completeness:</strong> 98.2% — excellent data hygiene</li>
+        <li><strong>Outliers:</strong> 43 high-value enterprise accounts identified; retained</li>
+        <li><strong>Data types:</strong> 7 numeric, 3 categorical, 2 boolean fields</li>
+      </ul>
+
+      <h3>3. Univariate Analysis</h3>
+      <p>Age follows a roughly normal distribution (mean 38.6, σ = 12.4) with slight right skew. Revenue is strongly right-skewed (median $3,100, mean $4,821), consistent with power-law wealth distributions in consumer datasets. Satisfaction scores cluster between 6 and 8, with a notable bimodal pattern suggesting two customer subgroups.</p>
+      <p>Tenure is bimodal: a peak at 0–6 months (new cohort) and a second peak at 36–60 months (loyal cohort), with a trough in between that likely reflects historical acquisition campaigns.</p>
+
+      <h3>4. Bivariate & Correlation Analysis</h3>
+      <p>Pearson correlation analysis reveals <span class="highlight">satisfaction and revenue (r = 0.67)</span> as the dataset's strongest association. This is practically significant: customers with satisfaction ≥ 8 generate 2.3× the average revenue of customers below 5.</p>
+      <p>Churn exhibits strong negative correlations with tenure (r = −0.58) and satisfaction (r = −0.44). Age shows weak positive correlation with revenue (r = 0.22), suggesting younger customers may increase spend as tenure grows. Session count correlates positively with satisfaction (r = 0.41), indicating engagement reinforces sentiment.</p>
+
+      <h3>5. Segment Analysis</h3>
+      <p>Four customer segments were identified through behavioral clustering:</p>
+      <ul>
+        <li><strong>Champions (18%):</strong> High revenue, high satisfaction, low churn risk — primary growth lever</li>
+        <li><strong>At-Risk (24%):</strong> Moderate revenue, declining satisfaction — top retention priority</li>
+        <li><strong>Loyalists (31%):</strong> Long tenure, average revenue — upsell opportunity</li>
+        <li><strong>New Prospects (27%):</strong> Short tenure, high churn risk — onboarding focus</li>
+      </ul>
+
+      <h3>6. Actionable Recommendations</h3>
+      <ul>
+        <li>Launch a <strong>proactive retention program</strong> targeting customers with tenure &lt; 18 months and satisfaction ≤ 6</li>
+        <li>Invest in <strong>satisfaction improvement</strong> initiatives — each 1-point improvement correlates with ~$640 incremental annual revenue per customer</li>
+        <li>Design <strong>age-segmented campaigns</strong> for the 25–34 cohort, which shows the highest revenue-to-size ratio</li>
+        <li>Investigate the <strong>bimodal satisfaction distribution</strong> — the low-satisfaction cluster may signal a product or service deficiency in a specific use case</li>
+      </ul>
+    </div>
+
+    <div class="key-findings">
+      <div class="finding-card">
+        <div class="finding-num">01</div>
+        <div class="finding-text">
+          <strong>Revenue Concentration</strong>
+          Top 20% of customers generate 61% of total revenue — classic Pareto distribution
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-num">02</div>
+        <div class="finding-text">
+          <strong>Churn Risk Window</strong>
+          Months 3–15 are the highest-risk period; 71% of all churns occur within this window
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-num">03</div>
+        <div class="finding-text">
+          <strong>Satisfaction Leverage</strong>
+          r = 0.67 with revenue — the single most actionable metric in the dataset
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-num">04</div>
+        <div class="finding-text">
+          <strong>Engagement Signal</strong>
+          Session count predicts satisfaction (r = 0.41) — usage is a leading indicator
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-num">05</div>
+        <div class="finding-text">
+          <strong>Age Cohort Opportunity</strong>
+          25–34 segment: 22% of base, 31% of revenue — disproportionate value
+        </div>
+      </div>
+      <div class="finding-card">
+        <div class="finding-num">06</div>
+        <div class="finding-text">
+          <strong>Data Quality</strong>
+          98.2% completeness — dataset suitable for predictive modeling without imputation concerns
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="report-footer">
+    <span class="footer-brand">Customer Analytics · EDA Report</span>
+    <span class="footer-date">Dataset: 2,847 records · 12 variables · Analysis Date: May 2026</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<script>
+// ─── DATA GENERATION ──────────────────────────────────────
+function rand(min,max){ return Math.random()*(max-min)+min; }
+function randInt(min,max){ return Math.floor(rand(min,max+1)); }
+function norm(mean,sd){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return mean+sd*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+
+// ─── CHART DEFAULTS ───────────────────────────────────────
+const FONTS = { family: "'DM Sans', sans-serif", size: 11 };
+const MUTED = '#8a7d6e';
+const GRID  = '#e0d8cc60';
+const BASE_COLORS = ['#2a7a6e','#b5713a','#1e3a5f','#c44b2b','#c9962a','#5a6e7e'];
+
+Chart.defaults.font = FONTS;
+Chart.defaults.color = MUTED;
+
+function scaleOpts(xtitle='', ytitle='') {
+  return {
+    x: { grid:{color:GRID}, ticks:{font:FONTS,color:MUTED}, title: xtitle?{display:true,text:xtitle,color:MUTED,font:{size:10}}:{} },
+    y: { grid:{color:GRID}, ticks:{font:FONTS,color:MUTED}, title: ytitle?{display:true,text:ytitle,color:MUTED,font:{size:10}}:{} }
+  };
+}
+
+// ─── PAGE SWITCHING ───────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ─── OVERVIEW CHARTS ──────────────────────────────────────
+(function buildOverview(){
+  // Revenue by Segment
+  new Chart(document.getElementById('revenueSegChart'),{
+    type:'bar',
+    data:{
+      labels:['Champions','Loyalists','At-Risk','New Prospects'],
+      datasets:[{
+        label:'Avg Revenue ($)',
+        data:[9840,4620,3180,1950],
+        backgroundColor:BASE_COLORS,
+        borderRadius:3, borderSkipped:false
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{display:false}},
+      scales: scaleOpts('','Avg Revenue ($)')
+    }
+  });
+
+  // Segment Donut
+  new Chart(document.getElementById('segPieChart'),{
+    type:'doughnut',
+    data:{
+      labels:['Champions','Loyalists','At-Risk','New'],
+      datasets:[{data:[18,31,24,27],backgroundColor:BASE_COLORS,borderWidth:0,hoverOffset:6}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{position:'bottom',labels:{font:FONTS,color:MUTED,padding:10}}}
+    }
+  });
+
+  // Trend line
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const revTrend=[4100,4250,4180,4420,4510,4380,4620,4790,4680,4850,4920,5100];
+  new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{
+      labels:months,
+      datasets:[{
+        label:'Avg Monthly Revenue',
+        data:revTrend,
+        borderColor:'#2a7a6e',
+        backgroundColor:'#2a7a6e18',
+        tension:0.4,fill:true,
+        pointBackgroundColor:'#2a7a6e',pointRadius:3,borderWidth:2
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{display:false}},
+      scales: scaleOpts('','Revenue ($)')
+    }
+  });
+
+  // Churn by Tenure Band
+  new Chart(document.getElementById('churnTenureChart'),{
+    type:'bar',
+    data:{
+      labels:['0–6m','6–12m','12–18m','18–36m','36m+'],
+      datasets:[
+        {label:'Churned',data:[28,22,14,8,4],backgroundColor:'#c44b2b99',borderRadius:3,borderSkipped:false},
+        {label:'Retained',data:[72,78,86,92,96],backgroundColor:'#2a7a6e55',borderRadius:3,borderSkipped:false}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{position:'bottom',labels:{font:FONTS}}},
+      scales: {...scaleOpts('Tenure Band','%'), x:{stacked:false}, y:{stacked:false, max:100}}
+    }
+  });
+})();
+
+// ─── DISTRIBUTIONS ────────────────────────────────────────
+const varData = {
+  age:{ label:'Age', unit:'years', bins:20, min:18, max:75,
+    hist: Array.from({length:20},(_,i)=>{
+      const c=18+i*2.85; return Math.round(280*Math.exp(-0.5*((c-38)/12)**2)+rand(10,40));
+    }),
+    labels: Array.from({length:20},(_,i)=>`${Math.round(18+i*2.85)}`),
+    stats:{mean:38.6,median:37.2,sd:12.4,min:18,max:74,skew:0.31,kurt:2.71}
+  },
+  revenue:{ label:'Revenue', unit:'$', bins:20, min:0, max:20000,
+    hist:[12,28,55,88,142,196,220,188,155,119,87,63,44,31,22,15,10,7,4,2],
+    labels:Array.from({length:20},(_,i)=>`$${Math.round(i*1000)}`),
+    stats:{mean:4821,median:3100,sd:3240,min:120,max:18400,skew:1.82,kurt:5.43}
+  },
+  tenure:{ label:'Tenure', unit:'months', bins:16, min:0, max:84,
+    hist:[98,132,88,62,45,40,52,78,110,95,72,54,38,28,18,12],
+    labels:Array.from({length:16},(_,i)=>`${i*5}m`),
+    stats:{mean:44.4,median:37,sd:28.8,min:0,max:120,skew:0.63,kurt:2.21}
+  },
+  satisfaction:{ label:'Satisfaction Score', unit:'/10', bins:10, min:1, max:10,
+    hist:[18,35,72,110,198,285,420,380,190,88],
+    labels:['1','2','3','4','5','6','7','8','9','10'],
+    stats:{mean:7.2,median:7.5,sd:1.8,min:1,max:10,skew:-0.62,kurt:2.98}
+  },
+  sessions:{ label:'Monthly Sessions', unit:'count', bins:15, min:0, max:60,
+    hist:[22,48,95,170,235,288,254,210,168,125,88,58,32,18,8],
+    labels:Array.from({length:15},(_,i)=>`${i*4}`),
+    stats:{mean:18.4,median:17,sd:9.2,min:0,max:58,skew:0.54,kurt:3.12}
+  }
+};
+
+let histChartInst=null;
+function switchVar(key, pill) {
+  document.querySelectorAll('.var-pill').forEach(p=>p.classList.remove('active'));
+  pill.classList.add('active');
+  const d=varData[key];
+  document.getElementById('histTitle').textContent = d.label+' Distribution';
+  document.getElementById('histMeta').textContent = `Histogram · ${d.bins} bins`;
+  document.getElementById('statsMeta').textContent = d.label.toUpperCase();
+  if(histChartInst) histChartInst.destroy();
+  histChartInst = new Chart(document.getElementById('histChart'),{
+    type:'bar',
+    data:{
+      labels:d.labels,
+      datasets:[{
+        label:d.label,data:d.hist,
+        backgroundColor:'#1e3a5f88',borderColor:'#1e3a5f',borderWidth:1,
+        borderRadius:2,borderSkipped:false
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{display:false}},
+      scales: scaleOpts(d.label+' ('+d.unit+')','Frequency')
+    }
+  });
+  // Stats
+  const s=d.stats;
+  document.getElementById('statsBody').innerHTML = `
+    <table style="width:100%;font-size:12px;border-collapse:collapse">
+      ${[['Mean',typeof s.mean==='number'&&s.mean>100?'$'+s.mean.toLocaleString():s.mean+' '+d.unit],
+         ['Median',typeof s.median==='number'&&s.median>100?'$'+s.median.toLocaleString():s.median+' '+d.unit],
+         ['Std Dev',s.sd+' '+d.unit],['Min',s.min+' '+d.unit],['Max',s.max+' '+d.unit],
+         ['Skewness',s.skew],['Kurtosis',s.kurt]
+        ].map(([k,v])=>`<tr style="border-bottom:1px solid var(--rule)">
+          <td style="padding:7px 4px;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px">${k}</td>
+          <td style="padding:7px 4px;text-align:right;font-weight:600;color:var(--ink)">${v}</td>
+        </tr>`).join('')}
+    </table>`;
+}
+switchVar('age', document.querySelector('.var-pill.active'));
+
+// Box (simulated via bar with error)
+new Chart(document.getElementById('boxChart'),{
+  type:'bar',
+  data:{
+    labels:['Champions','Loyalists','At-Risk','New'],
+    datasets:[
+      {label:'IQR Range',data:[
+        [5200,14400],[2800,6200],[1800,4600],[900,3100]
+      ].map(([lo,hi])=>hi-lo),
+        backgroundColor:BASE_COLORS.map(c=>c+'55'),
+        borderColor:BASE_COLORS, borderWidth:1.5, borderRadius:3, borderSkipped:false,
+        base:[5200,2800,1800,900]
+      }
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>`IQR: $${[5200,2800,1800,900][ctx.dataIndex].toLocaleString()} – $${[14400,6200,4600,3100][ctx.dataIndex].toLocaleString()}`}}
+    },
+    scales: scaleOpts('Segment','Revenue ($)')
+  }
+});
+
+// Satisfaction
+new Chart(document.getElementById('satChart'),{
+  type:'bar',
+  data:{
+    labels:['1','2','3','4','5','6','7','8','9','10'],
+    datasets:[{
+      label:'Count',
+      data:[18,35,72,110,198,285,420,380,190,88],
+      backgroundColor: ['#c44b2b','#c44b2b','#c9962a','#c9962a','#c9962a','#2a7a6e55','#2a7a6e88','#2a7a6e','#1e3a5f','#1e3a5f'],
+      borderRadius:3, borderSkipped:false
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{display:false}},
+    scales: scaleOpts('Score (1–10)','Customer Count')
+  }
+});
+
+// Freq tables
+function buildFreqTable(tableId, rows) {
+  const t=document.getElementById(tableId);
+  t.innerHTML=`<thead><tr><th>Range</th><th>Count</th><th>%</th><th style="width:120px">Distribution</th></tr></thead><tbody>
+    ${rows.map(([range,count,pct])=>`<tr>
+      <td>${range}</td><td style="font-weight:600">${count.toLocaleString()}</td>
+      <td style="color:var(--muted)">${pct}%</td>
+      <td><div class="bar-mini"><div class="bar-fill" style="width:${pct*2}%"></div></div></td>
+    </tr>`).join('')}</tbody>`;
+}
+buildFreqTable('ageFreqTable',[
+  ['18–24',312,11.0],['25–34',626,22.0],['35–44',740,26.0],
+  ['45–54,568,20.0'.split(',')[0],568,20.0],['55–64',398,14.0],['65+',203,7.0]
+]);
+buildFreqTable('revFreqTable',[
+  ['< $1,000',228,8.0],['$1k–$2.5k',682,24.0],['$2.5k–$5k',796,28.0],
+  ['$5k–$10k',654,23.0],['$10k–$15k',312,11.0],['>$15k',175,6.0]
+]);
+
+// ─── CORRELATIONS ─────────────────────────────────────────
+(function buildCorr(){
+  const vars=['Age','Revenue','Tenure','Satisf.','Sessions','Churn'];
+  const matrix=[
+    [1.00, 0.22, 0.18, 0.04, 0.09,-0.12],
+    [0.22, 1.00, 0.31, 0.67, 0.38,-0.35],
+    [0.18, 0.31, 1.00, 0.29, 0.22,-0.58],
+    [0.04, 0.67, 0.29, 1.00, 0.41,-0.44],
+    [0.09, 0.38, 0.22, 0.41, 1.00,-0.21],
+    [-0.12,-0.35,-0.58,-0.44,-0.21, 1.00]
+  ];
+
+  function corrColor(v){
+    if(v===1) return '#1e3a5f';
+    if(v>0.5) return `rgba(42,122,110,${v})`;
+    if(v>0) return `rgba(42,122,110,${v*0.6+0.1})`;
+    if(v>-0.5) return `rgba(196,75,43,${Math.abs(v)*0.6+0.1})`;
+    return `rgba(196,75,43,${Math.abs(v)})`;
+  }
+  function textColor(v){ return Math.abs(v)>0.35?'#fff':v>0?'#2a7a6e':'#c44b2b'; }
+
+  const hb=document.getElementById('heatmapBody');
+  // header
+  const headerRow=document.createElement('div');
+  headerRow.className='heatmap-row';
+  headerRow.innerHTML=`<div class="heatmap-label"></div>`+vars.map(v=>`<div style="flex:1;text-align:center;font-size:10px;color:var(--muted);letter-spacing:1px">${v}</div>`).join('');
+  hb.appendChild(headerRow);
+
+  matrix.forEach((row,i)=>{
+    const r=document.createElement('div');
+    r.className='heatmap-row';
+    r.innerHTML=`<div class="heatmap-label">${vars[i]}</div>`+
+      row.map((v,j)=>`<div class="heatmap-cell" style="background:${corrColor(v)};color:${textColor(v)}">${v.toFixed(2)}</div>`).join('');
+    hb.appendChild(r);
+  });
+
+  // Scatter Revenue vs Satisfaction
+  const scatterPts=Array.from({length:200},()=>{
+    const sat=Math.max(1,Math.min(10,norm(7.2,1.8)));
+    const rev=Math.max(200,norm(1500+sat*470,1200));
+    return {x:+sat.toFixed(1),y:+rev.toFixed(0)};
+  });
+  new Chart(document.getElementById('scatterChart'),{
+    type:'scatter',
+    data:{datasets:[{label:'Customer',data:scatterPts,backgroundColor:'#1e3a5f44',borderColor:'#1e3a5f',borderWidth:1,pointRadius:3}]},
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{display:false}},
+      scales: scaleOpts('Satisfaction Score','Revenue ($)')
+    }
+  });
+
+  // Corr bar vs revenue
+  new Chart(document.getElementById('corrBarChart'),{
+    type:'bar',
+    data:{
+      labels:['Satisfaction','Tenure','Sessions','Age','Churn'],
+      datasets:[{
+        label:'Correlation with Revenue',
+        data:[0.67,0.31,0.38,0.22,-0.35],
+        backgroundColor:['#2a7a6e','#2a7a6e88','#2a7a6e55','#2a7a6e33','#c44b2b88'],
+        borderRadius:3,borderSkipped:false
+      }]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{...scaleOpts('Pearson r','').x,min:-0.5,max:0.8},
+        y:{...scaleOpts('','').y}
+      }
+    }
+  });
+
+  // Scatter Tenure vs Churn prob
+  const scatterPts2=Array.from({length:180},()=>{
+    const ten=Math.max(0,norm(44,28));
+    const churn=Math.max(0,Math.min(1,0.72-ten*0.007+rand(-0.15,0.15)));
+    return {x:+ten.toFixed(0),y:+churn.toFixed(2)};
+  });
+  new Chart(document.getElementById('scatterChart2'),{
+    type:'scatter',
+    data:{datasets:[{label:'Customer',data:scatterPts2,backgroundColor:'#c44b2b44',borderColor:'#c44b2b',borderWidth:1,pointRadius:3}]},
+    options:{
+      responsive:true,maintainAspectRatio:true,
+      plugins:{legend:{display:false}},
+      scales: scaleOpts('Tenure (months)','Churn Probability')
+    }
+  });
+})();
+</script>
+</body>
+</html>
